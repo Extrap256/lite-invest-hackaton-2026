@@ -480,3 +480,19 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+
+# Node
+node_modules/
+dist/
+*.local
+
+# Секреты и локальная конфигурация
+.env
+.env.*
+!.env.example
+
+# Разное
+*.log
+.DS_Store
+Thumbs.db
