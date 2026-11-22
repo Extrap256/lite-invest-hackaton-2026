@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Hack.Api/Hack.Api.csproj" />
+    <Project Path="src/Hack.Cassandra/Hack.Cassandra.csproj" />
+    <Project Path="src/Hack.Core/Hack.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Hack.Core.Tests/Hack.Core.Tests.csproj" />
+  </Folder>
+</Solution>
