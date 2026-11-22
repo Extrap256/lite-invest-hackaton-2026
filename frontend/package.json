@@ -1,0 +1,10 @@
+{
+  "name": "hack-frontend",
+  "private": true,
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "dev": "npm run dev -w shell",
+    "build": "npm run build --workspaces --if-present"
+  },
+  "engines": { "node": ">=22.12" }
+}

@@ -1,0 +1,7 @@
+/.github/                            @Extrap256
+/backend/                            @Extrap256
+/frontend/packages/shared/           @Extrap256 @kkyokaj @teammate-b
+/frontend/packages/shell/            @kkyokaj @teammate-b
+/frontend/packages/widget-ofi/       @kkyokaj
+/frontend/packages/widget-pressure/  @teammate-b
+/docs/contracts.md                   @Extrap256 @kkyokaj @teammate-b
