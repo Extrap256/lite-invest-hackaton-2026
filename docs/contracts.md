@@ -1,93 +1,88 @@
-# Контракты взаимодействия: Backend ↔ Frontend
+# Контракты Backend ↔️ Frontend
+Версия 0.2 · 23.11.2026 · Менять только через PR с ревью всех троих.
+Этот файл — источник правды; frontend-api-example.md — иллюстрация, при расхождении прав этот файл.
 
-Версия: 0.1
-Правило: любое изменение этого файла требует согласования всех участников команды в PR.
+Общее: цены — decimal рубли (decimals учтён беком); объёмы — лоты (фьючерс — контракты);
+время — UTC ISO 8601; поля camelCase; дискриминатор — имя события SignalR, поля type нет.
 
-## 1. SignalR Hub: `/hubs/market`
+## 1. SignalR /hubs/market
 
-Бекенд выступает агрегатором. Фронтенд не подключается к Cassandra напрямую.
-
-### Клиент → Сервер
+### Клиент → сервер
 ```ts
-// Подписаться на обновления по конкретной бумаге
-Subscribe(securityId: string): Promise<void>
-// Отписаться
-Unsubscribe(securityId: string): Promise<void>
+Subscribe(securityId: string): void
+Unsubscribe(securityId: string): void
 ```
+После onreconnected повторить Subscribe — сервер не помнит подписки упавшего соединения.
+Ошибки подписки приходят событием Status.
 
-### Сервер → Клиент (события)
-Все события содержат общий заголовок для синхронизации.
+### Сервер → клиент
 ```ts
-interface MarketEventBase {
-  securityId: string;   // "SBER@TQBR" или "5551932" (фьючерс)
-  timestamp: string;    // UTC ISO 8601
-  reset: boolean;       // true = первый кадр после реконнекта: сбросить локальное состояние/историю
+interface EventBase { securityId: string; timestamp: string; reset: boolean; }
+
+interface OrderBook extends EventBase {
+  isSnapshot: boolean;
+  bids: { price: number; volume: number }[];      // по убыванию цены
+  asks: { price: number; volume: number }[];      // по возрастанию
+  bestBid: number | null; bestAsk: number | null; // null + [] — пустая сторона
+}
+// Полное состояние (~10 Гц), не дельты — заменять локальную копию целиком.
+
+interface Ofi extends EventBase {
+  currentImbalance: number; // OFI-вклад последнего изменения стакана, лоты, может быть < 0
+  windowSum: number;        // Σ OFI-вкладов за скользящие windowSeconds
+  windowSeconds: number;    // сейчас 60; подпись в UI брать отсюда
+  buyVolume: number;        // агрессивные покупки (tick) за то же окно, лоты
+  sellVolume: number;       // агрессивные продажи за то же окно, лоты
+}
+// Окно временнóе, реконнект его не обнуляет — вклады истекают по времени.
+// Кадр-снимок OFI-вклада не даёт (нет предыдущего состояния).
+
+interface Pressure extends EventBase {
+  bidVolume: number; askVolume: number; // суммарные объёмы стакана, лоты
+  ratio: number;                        // bid/(bid+ask) ∈ [0..1]; пустой стакан → 0.5
+  history: { timestamp: string; ratio: number }[]; // последние 60 с, 1 точка/сек
 }
 
-// 1. Дисбаланс потока заявок (Order Flow Imbalance) — виджет A
-interface OfiUpdate extends MarketEventBase {
-  type: "ofi";
-  currentImbalance: number; // дисбаланс последнего изменения (+/-)
-  windowSum: number;        // суммарный дисбаланс за скользящее окно
-  buyVolume: number;        // агрессивный объём покупок за окно
-  sellVolume: number;       // агрессивный объём продаж за окно
-}
-
-// 2. Давление стакана (Order Book Pressure) — виджет B
-interface PressureUpdate extends MarketEventBase {
-  type: "pressure";
-  bidVolume: number;
-  askVolume: number;
-  ratio: number;            // bidVolume / (bidVolume + askVolume), 0..1
-  history: PressurePoint[]; // последние 60 точек (1 точка/сек)
-}
-
-interface PressurePoint {
-  timestamp: string;
-  ratio: number;
-}
-
-// 3. Статус соединения (UI-индикатор в шапке)
-interface StatusUpdate {
-  type: "status";
-  state: "live" | "reconnecting" | "replay" | "error";
-  message?: string;
+interface Status {
+  securityId: string | null; // null — статус бека/upstream в целом
+  state: "live" | "reconnecting" | "error";
+  message: string | null;
 }
 ```
 
-## 2. REST API (Бекенд → Фронтенд)
-
-Первичная инициализация (история, справочник).
-
-`GET /api/securities?query={string}`
+## 2. REST
 ```ts
-interface SecurityDto {
-  id: string;       // "SBER@TQBR" или числовой ID
-  name: string;     // "Сбербанк"
-  board: number;    // 0 (TQBR), 1 (FORTS), 2 (CETS)
-  decimals: number;
-}
+GET /api/health → { status: "ok" }
+
+GET /api/securities?query=SBER → SecurityDto[]   // ничего не найдено → 200 []
+interface SecurityDto { id: string; name: string; board: 0 | 1 | 2; decimals: number }
+
+GET /api/history/pressure?securityId=&minutes=30 →
+  { securityId, points: { timestamp, ratio }[] }
+
+GET /api/history/ofi?securityId=&minutes=30 →
+  { securityId, windowSeconds, points: { timestamp, value, windowSum }[] }
 ```
+- 1 точка в секунду; minutes 1..60 (default 30), до 3600 точек.
+- value = Σ OFI-вкладов за секунду; windowSum = скользящее окно на конец секунды.
+- Пропущенная секунда = разрыв данных (обрыв upstream): рисовать дырку, не интерполировать.
+- История переживает реконнекты upstream. Нет данных → 200 с points: [].
+- securityId кодировать через encodeURIComponent (@ → %40).
+- Ошибки: { error: string, message: string }; 400 — неизвестный id / minutes вне диапазона;
+  503 — Cassandra недоступна.
 
-`GET /api/history/pressure?securityId={string}&minutes={number}`
-```ts
-interface PressureHistoryResponse {
-  securityId: string;
-  points: PressurePoint[]; // до 1000 точек
-}
-```
+## 3. Правила фронта
+1. График windowSum: из live брать последнее событие каждой секунды — ряд совпадает с history 1:1.
+2. reset: true — НЕ стирать график: перезапросить /api/history/* и заменить серию;
+   между точками до и после разрыва — дырка.
+3. reconnecting — лоадер поверх последних данных; error — плашка с message; белого экрана нет.
+4. Рендер через rAF: события в буфер, отрисовка раз в кадр.
+5. Dev-порт строго 5173 (vite server.strictPort: true) — под него настроен CORS бека.
 
-## 3. Правила обработки данных (для фронтенда)
-
-- `reset: true` → очистить локальные массивы истории и перерисовать виджет с нуля.
-- `state === "reconnecting"` → показать лоадер, не удаляя последние известные данные.
-- Все цены и объёмы от бекенда уже нормализованы (учтены `decimals`), приводить их не нужно.
-
-## 4. Открытые вопросы (на согласование команды)
-
-1. Расхождение модели ↔ пример: в примере есть событие `OrderBook`, `GET /api/history/ofi`, `GET /api/health` и `securityId` в `Status`; в моделях их нет. Предложение: считать пример источником правды и дополнить модели.
-2. Поле `type`: в моделях есть у `Ofi`/`Pressure`, в примере отсутствует (кроме `Status`). Предложение: убрать `type` — дискриминатор и так имя события SignalR.
-3. Окно `windowSum` / `buyVolume` / `sellVolume`: секунды или тики, длина по умолчанию? Нужно для подписи в UI.
-4. Точка `/api/history/ofi` — это `windowSum` на конец секунды? (чтобы history и live были одним непрерывным графиком)
-5. После `reset: true` можно перезапросить `/api/history/ofi`, чтобы график не пустел после реконнекта?
-6. CORS на беке: разрешить origin фронта `http://localhost:5173` с credentials (иначе SignalR не подключится).
+## Changelog 0.1 → 0.2
+- Добавлены OrderBook, /api/history/ofi, /api/health, Status.securityId (nullable).
+- type удалён у всех событий.
+- Окно OFI: скользящие 60 с; windowSeconds в Ofi и в history.
+- reset: вместо «очистить историю» — «перезапросить history»; окно и история переживают реконнект.
+- state replay убран (replay-режима не будет).
+- Лимит истории: до 3600 точек (60 мин).
