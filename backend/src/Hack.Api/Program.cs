@@ -14,6 +14,7 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .WithOrigins("http://localhost:5173")
     .AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 builder.Services.AddCassandra(builder.Configuration);
+builder.Services.AddSingleton<OrderBookStore>();
 
 var app = builder.Build();
 app.UseCors();
@@ -38,7 +39,8 @@ app.MapGet("/api/securities", async (string? query, ISecurityCatalog catalog, Ca
         .Select(s => new { id = s.Id, name = s.Name, board = s.Board, decimals = s.Decimals }));
 });
 
-app.MapGet("/api/debug/upstream", async (string securityId, int? seconds, UpstreamHubManager upstream, CancellationToken ct) =>
+// ВРЕМЕННО до 1.6: проверка upstream + нормализации вживую.
+app.MapGet("/api/debug/upstream", async (string securityId, int? seconds, UpstreamHubManager upstream, OrderBookStore books, CancellationToken ct) =>
 {
     var collected = new List<UpstreamMessage>();
     void Capture(UpstreamMessage m)
@@ -47,11 +49,14 @@ app.MapGet("/api/debug/upstream", async (string securityId, int? seconds, Upstre
             lock (collected) collected.Add(m);
     }
 
-    await using var book = upstream.Acquire(HubKind.OrderBook, securityId);
-    await using var tick = upstream.Acquire(HubKind.Tick, securityId);
+    await using var bookLease = upstream.Acquire(HubKind.OrderBook, securityId);
+    await using var tickLease = upstream.Acquire(HubKind.Tick, securityId);
     upstream.MessageReceived += Capture;
     try { await Task.Delay(TimeSpan.FromSeconds(Math.Clamp(seconds ?? 15, 1, 60)), ct); }
     finally { upstream.MessageReceived -= Capture; }
+
+    foreach (var frame in collected.OfType<OrderBookFrame>())
+        books.GetOrCreate(frame.SecurityId)?.Apply(frame);
 
     return Results.Ok(new
     {
@@ -59,7 +64,8 @@ app.MapGet("/api/debug/upstream", async (string securityId, int? seconds, Upstre
         active = upstream.ActiveKeys,
         orderBookFrames = collected.OfType<OrderBookFrame>().Count(),
         tickBatches = collected.OfType<TickBatch>().Count(),
-        messages = collected.TakeLast(20)
+        book = books.GetOrCreate(securityId)?.CreateView(),
+        messages = collected.TakeLast(10)
     });
 });
 
