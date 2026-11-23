@@ -1,6 +1,9 @@
 using Hack.Api.Hubs;
 using Hack.Cassandra;
 using Hack.Cassandra.Auth;
+using Hack.Cassandra.Hubs;
+using Hack.Core.Market;
+using Hack.Core.Market.Models;
 using Hack.Core.Securities;
 
 DotNetEnv.Env.TraversePath().Load();
@@ -33,6 +36,31 @@ app.MapGet("/api/securities", async (string? query, ISecurityCatalog catalog, Ca
 
     return Results.Ok(catalog.Search(query, 50)
         .Select(s => new { id = s.Id, name = s.Name, board = s.Board, decimals = s.Decimals }));
+});
+
+app.MapGet("/api/debug/upstream", async (string securityId, int? seconds, UpstreamHubManager upstream, CancellationToken ct) =>
+{
+    var collected = new List<UpstreamMessage>();
+    void Capture(UpstreamMessage m)
+    {
+        if (string.Equals(m.SecurityId, securityId, StringComparison.OrdinalIgnoreCase))
+            lock (collected) collected.Add(m);
+    }
+
+    await using var book = upstream.Acquire(HubKind.OrderBook, securityId);
+    await using var tick = upstream.Acquire(HubKind.Tick, securityId);
+    upstream.MessageReceived += Capture;
+    try { await Task.Delay(TimeSpan.FromSeconds(Math.Clamp(seconds ?? 15, 1, 60)), ct); }
+    finally { upstream.MessageReceived -= Capture; }
+
+    return Results.Ok(new
+    {
+        securityId,
+        active = upstream.ActiveKeys,
+        orderBookFrames = collected.OfType<OrderBookFrame>().Count(),
+        tickBatches = collected.OfType<TickBatch>().Count(),
+        messages = collected.TakeLast(20)
+    });
 });
 
 app.MapHub<MarketHub>("/hubs/market");
