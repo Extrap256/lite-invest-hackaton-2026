@@ -1,7 +1,10 @@
+using Hack.Cassandra.Auth;
+using Hack.Cassandra.Securities;
+using Hack.Core.Securities;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Hack.Cassandra.Auth
+namespace Hack.Cassandra
 {
     public static class CassandraServiceCollectionExtensions
     {
@@ -14,11 +17,18 @@ namespace Hack.Cassandra.Auth
             var options = configuration.GetSection(CassandraOptions.SectionName).Get<CassandraOptions>()
                           ?? new CassandraOptions();
 
+            // Сессия
             services.AddHttpClient(AuthClientName, client => client.BaseAddress = new Uri(options.BaseUrl));
             services.AddSingleton<CassandraAuthClient>();
             services.AddSingleton<CassandraSession>();
             services.AddHostedService(sp => sp.GetRequiredService<CassandraSession>());
 
+            // ФинИнструменты
+            services.AddSingleton<SecurityCatalog>();
+            services.AddSingleton<ISecurityCatalog>(sp => sp.GetRequiredService<SecurityCatalog>());
+            services.AddHostedService(sp => sp.GetRequiredService<SecurityCatalog>());
+
+            // Обработчик для авторизации
             services.AddTransient<AuthDelegatingHandler>();
             services.AddHttpClient(HttpClientName, client => client.BaseAddress = new Uri(options.BaseUrl))
                     .AddHttpMessageHandler<AuthDelegatingHandler>();
