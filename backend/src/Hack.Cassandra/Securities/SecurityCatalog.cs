@@ -1,4 +1,3 @@
-using Hack.Cassandra.Auth;
 using Hack.Core.Securities;
 using Hack.Core.Securities.models;
 using Microsoft.Extensions.Hosting;

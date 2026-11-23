@@ -1,4 +1,5 @@
 using Hack.Api.Hubs;
+using Hack.Cassandra;
 using Hack.Cassandra.Auth;
 
 DotNetEnv.Env.TraversePath().Load();
