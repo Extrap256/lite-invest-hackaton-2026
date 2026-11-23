@@ -1,4 +1,5 @@
 using Hack.Cassandra.Auth;
+using Hack.Cassandra.Hubs;
 using Hack.Cassandra.Securities;
 using Hack.Core.Securities;
 using Microsoft.Extensions.Configuration;
@@ -27,6 +28,10 @@ namespace Hack.Cassandra
             services.AddSingleton<SecurityCatalog>();
             services.AddSingleton<ISecurityCatalog>(sp => sp.GetRequiredService<SecurityCatalog>());
             services.AddHostedService(sp => sp.GetRequiredService<SecurityCatalog>());
+
+            // Хабы до API платформы
+            services.AddSingleton<UpstreamHubManager>();
+            services.AddHostedService(sp => sp.GetRequiredService<UpstreamHubManager>());
 
             // Обработчик для авторизации
             services.AddTransient<AuthDelegatingHandler>();
