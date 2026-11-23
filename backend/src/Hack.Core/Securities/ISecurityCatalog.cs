@@ -1,3 +1,5 @@
+using Hack.Core.Securities.models;
+
 namespace Hack.Core.Securities
 {
     public interface ISecurityCatalog

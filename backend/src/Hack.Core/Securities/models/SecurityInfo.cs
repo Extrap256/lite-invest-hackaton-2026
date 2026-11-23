@@ -1,4 +1,4 @@
-namespace Hack.Core.Securities
+namespace Hack.Core.Securities.models
 {
     /// <summary>
     /// Метаданные инструмента. PriceStep/PriceStepCost — рубли, Lot — лот терминала
