@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Hack.Core.Securities.models;
 
-namespace Hack.Core.Securities
+namespace Hack.Cassandra.Securities
 {
     public static class SecurityCatalogParser
     {
