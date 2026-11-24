@@ -1,1 +1,9 @@
-{ "name": "@hack/shared", "version": "0.0.0", "private": true, "type": "module", "main": "src/index.ts" }
+{
+  "name": "@hack/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": { "@microsoft/signalr": "^8.0.0" }
+}
