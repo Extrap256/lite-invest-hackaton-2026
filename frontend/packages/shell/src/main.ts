@@ -1,3 +1,4 @@
+import { createPressureWidget } from '@hack/widget-pressure';
 import './style.css';
 import {
   Api, MarketClient,
@@ -47,9 +48,7 @@ const widgets: Widget[] = [
   placeholder(() => ofi
     ? `окно:      ${ofi.windowSeconds} с\nwindowSum: ${ofi.windowSum.toFixed(0)}\nпоследний: ${ofi.currentImbalance.toFixed(0)}\nbuy:       ${ofi.buyVolume.toFixed(0)}\nsell:      ${ofi.sellVolume.toFixed(0)}`
     : 'ожидание данных…'),
-  placeholder(() => pressure
-    ? `ratio: ${(pressure.ratio * 100).toFixed(1)} %\nbid:   ${pressure.bidVolume.toFixed(0)}\nask:   ${pressure.askVolume.toFixed(0)}\nточек истории: ${pressure.history.length}`
-    : 'ожидание данных…'),
+  createPressureWidget(api),
 ];
 
 widgets[0].mount($<HTMLDivElement>('widget-ofi'));
