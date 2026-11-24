@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Hack.Core\Hack.Core.csproj" />
     <ProjectReference Include="..\..\src\Hack.Cassandra\Hack.Cassandra.csproj" />
+    <ProjectReference Include="..\..\src\Hack.Api\Hack.Api.csproj" />
   </ItemGroup>
 
 </Project>
