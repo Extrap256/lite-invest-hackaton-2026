@@ -1,13 +1,26 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>shell</title>
-  </head>
-  <body>
-    <div id="app"></div>
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hack · OFI + Pressure</title>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">HACK<span>OFI · Pressure</span></div>
+    <div class="picker" id="picker">
+      <input id="symbol-input" type="text" placeholder="Поиск бумаги: SBER, VTBR…" autocomplete="off" />
+      <div id="symbol-list" class="symbol-list" hidden></div>
+    </div>
+    <span id="current-symbol" class="current">—</span>
+    <span id="status-pill" class="pill" data-state="reconnecting">…</span>
+  </header>
+  <div id="banner" class="banner" hidden></div>
+  <main class="grid">
+    <section class="panel"><h2>Order Flow Imbalance</h2><div id="widget-ofi" class="slot"></div></section>
+    <section class="panel"><h2>Order Book Pressure</h2><div id="widget-pressure" class="slot"></div></section>
+  </main>
+  <footer class="foot">Контракт v0.2 · бек: <span id="api-url"></span></footer>
+  <script type="module" src="/src/main.ts"></script>
+</body>
 </html>
