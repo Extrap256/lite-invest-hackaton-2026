@@ -9,11 +9,14 @@ using Hack.Core.Market;
 using Hack.Core.Market.Models;
 using Hack.Core.Securities;
 using Microsoft.AspNetCore.SignalR.Client;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 DotNetEnv.Env.TraversePath().Load();
 
 var builder = WebApplication.CreateBuilder(args);
-builder.Services.AddSignalR();
+builder.Services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
+
 builder.Services.AddOpenApi();
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .WithOrigins("http://localhost:5173")
