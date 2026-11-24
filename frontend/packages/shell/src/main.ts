@@ -1,3 +1,4 @@
+import { createPressureWidget } from '@hack/widget-pressure';
 import './style.css';
 import {
   Api, MarketClient,
@@ -19,7 +20,6 @@ $<HTMLSpanElement>('api-url').textContent = baseUrl;
 
 // --- состояние ---
 let ofi: OfiEvent | null = null;
-let pressure: PressureEvent | null = null;
 let connState: ConnectionState = 'reconnecting';
 let serverStatus: StatusEvent | null = null;
 let lastError: string | null = null;
@@ -47,9 +47,7 @@ const widgets: Widget[] = [
   placeholder(() => ofi
     ? `окно:      ${ofi.windowSeconds} с\nwindowSum: ${ofi.windowSum.toFixed(0)}\nпоследний: ${ofi.currentImbalance.toFixed(0)}\nbuy:       ${ofi.buyVolume.toFixed(0)}\nsell:      ${ofi.sellVolume.toFixed(0)}`
     : 'ожидание данных…'),
-  placeholder(() => pressure
-    ? `ratio: ${(pressure.ratio * 100).toFixed(1)} %\nbid:   ${pressure.bidVolume.toFixed(0)}\nask:   ${pressure.askVolume.toFixed(0)}\nточек истории: ${pressure.history.length}`
-    : 'ожидание данных…'),
+  createPressureWidget(api),
 ];
 
 widgets[0].mount($<HTMLDivElement>('widget-ofi'));
@@ -79,7 +77,6 @@ function frame(): void {
   if (book || o || p) {
     pending.book = pending.ofi = pending.pressure = undefined;
     if (o) ofi = o;
-    if (p) pressure = p;
     for (const w of widgets) {
       if (book) w.onOrderBook?.(book);
       if (o) w.onOfi?.(o);
@@ -95,7 +92,7 @@ async function setSymbol(id: string): Promise<void> {
   currentLabel.textContent = id;
   input.value = '';
   list.hidden = true;
-  ofi = pressure = null;
+  ofi = null;
   serverStatus = null;
   pending.book = pending.ofi = pending.pressure = undefined;
   for (const w of widgets) w.onSecurityChanged?.(id);
