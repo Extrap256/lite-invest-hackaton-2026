@@ -1,10 +1,15 @@
-﻿using Microsoft.AspNetCore.SignalR;
+using Hack.Api.Services;
+using Microsoft.AspNetCore.SignalR;
 
 namespace Hack.Api.Hubs
 {
-    public class MarketHub : Hub
+    public sealed class MarketHub(SubscriptionService subscriptions) : Hub
     {
-        public Task Subscribe(string securityId) => Task.CompletedTask;   // TODO: upstream-подписка
-        public Task Unsubscribe(string securityId) => Task.CompletedTask;
+        public Task Subscribe(string securityId) => subscriptions.SubscribeAsync(Context.ConnectionId, securityId);
+
+        public Task Unsubscribe(string securityId) => subscriptions.UnsubscribeAsync(Context.ConnectionId, securityId);
+
+        public override Task OnDisconnectedAsync(Exception? exception) =>
+            subscriptions.DisconnectAsync(Context.ConnectionId);
     }
 }
