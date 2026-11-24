@@ -1,7 +1,11 @@
 import type { SecurityDto, OfiHistoryResponse, PressureHistoryResponse } from './types';
 
 export class Api {
-  constructor(private readonly baseUrl: string) {}
+  private readonly baseUrl: string;
+
+  constructor(baseUrl: string) {
+    this.baseUrl = baseUrl;
+  }
 
   private async get<T>(path: string): Promise<T> {
     const resp = await fetch(`${this.baseUrl}${path}`);
