@@ -1,3 +1,4 @@
+import { createOfiWidget } from '@hack/widget-ofi';
 import { createPressureWidget } from '@hack/widget-pressure';
 import './style.css';
 import {
@@ -18,8 +19,6 @@ const pill = $<HTMLSpanElement>('status-pill');
 const banner = $<HTMLDivElement>('banner');
 $<HTMLSpanElement>('api-url').textContent = baseUrl;
 
-// --- состояние ---
-let ofi: OfiEvent | null = null;
 let connState: ConnectionState = 'reconnecting';
 let serverStatus: StatusEvent | null = null;
 let lastError: string | null = null;
@@ -27,33 +26,14 @@ let lastError: string | null = null;
 // события копятся здесь, отдаются виджетам раз в кадр (правило rAF из контракта)
 const pending: { book?: OrderBookEvent; ofi?: OfiEvent; pressure?: PressureEvent } = {};
 
-// --- ВРЕМЕННЫЕ заглушки: показывают живые числа, заменяются на widget-ofi / widget-pressure ---
-function placeholder(render: () => string): Widget {
-  let el: HTMLPreElement | null = null;
-  return {
-    mount(container) {
-      el = document.createElement('pre');
-      el.className = 'placeholder';
-      el.textContent = 'ожидание данных…';
-      container.appendChild(el);
-    },
-    onOfi() { if (el) el.textContent = render(); },
-    onPressure() { if (el) el.textContent = render(); },
-    onSecurityChanged() { if (el) el.textContent = 'ожидание данных…'; },
-  };
-}
-
 const widgets: Widget[] = [
-  placeholder(() => ofi
-    ? `окно:      ${ofi.windowSeconds} с\nwindowSum: ${ofi.windowSum.toFixed(0)}\nпоследний: ${ofi.currentImbalance.toFixed(0)}\nbuy:       ${ofi.buyVolume.toFixed(0)}\nsell:      ${ofi.sellVolume.toFixed(0)}`
-    : 'ожидание данных…'),
+  createOfiWidget(api),
   createPressureWidget(api),
 ];
 
 widgets[0].mount($<HTMLDivElement>('widget-ofi'));
 widgets[1].mount($<HTMLDivElement>('widget-pressure'));
 
-// --- статус ---
 function renderStatus(): void {
   const state = connState !== 'live' ? connState : (serverStatus?.state ?? 'reconnecting');
   pill.textContent = state.toUpperCase();
@@ -63,7 +43,6 @@ function renderStatus(): void {
   banner.hidden = !message;
 }
 
-// --- данные ---
 const client = new MarketClient(baseUrl, {
   onOrderBook: e => { pending.book = e; },
   onOfi: e => { pending.ofi = e; },
@@ -76,7 +55,6 @@ function frame(): void {
   const { book, ofi: o, pressure: p } = pending;
   if (book || o || p) {
     pending.book = pending.ofi = pending.pressure = undefined;
-    if (o) ofi = o;
     for (const w of widgets) {
       if (book) w.onOrderBook?.(book);
       if (o) w.onOfi?.(o);
@@ -87,12 +65,10 @@ function frame(): void {
 }
 requestAnimationFrame(frame);
 
-// --- выбор бумаги ---
 async function setSymbol(id: string): Promise<void> {
   currentLabel.textContent = id;
   input.value = '';
   list.hidden = true;
-  ofi = null;
   serverStatus = null;
   pending.book = pending.ofi = pending.pressure = undefined;
   for (const w of widgets) w.onSecurityChanged?.(id);
@@ -123,7 +99,6 @@ input.addEventListener('input', () => {
 });
 document.addEventListener('click', e => { if (!picker.contains(e.target as Node)) list.hidden = true; });
 
-// --- старт ---
 async function main(): Promise<void> {
   try {
     await client.start();
