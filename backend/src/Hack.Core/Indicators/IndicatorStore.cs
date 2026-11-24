@@ -11,6 +11,7 @@ namespace Hack.Core.Indicators
         private readonly Dictionary<string, IndicatorState> _states = new(StringComparer.OrdinalIgnoreCase);
         private readonly Lock _gate = new();
 
+        public int WindowSeconds { get; } = (int)window.TotalSeconds;
         public IndicatorState GetOrCreate(string securityId)
         {
             lock (_gate)
