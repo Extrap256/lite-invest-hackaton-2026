@@ -24,7 +24,7 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
 
 builder.Services.AddCassandra(builder.Configuration);
 builder.Services.AddSingleton<OrderBookStore>();
-builder.Services.AddSingleton(new IndicatorStore(TimeSpan.FromSeconds(60)));
+builder.Services.AddSingleton(new IndicatorStore(TimeSpan.FromSeconds(60), historyCapacity: 24 * 60 * 60));
 builder.Services.AddSingleton<SubscriptionRegistry>();
 builder.Services.AddSingleton<MarketPipeline>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<MarketPipeline>());
@@ -62,10 +62,10 @@ app.MapGet("/api/history/ofi", async (string securityId, int? minutes, Indicator
 {
 var key = securityId?.Trim().ToUpperInvariant() ?? "";
 var min = minutes ?? 30;
-if (key.Length == 0 || min is < 1 or > 60)
-    return Results.BadRequest(new { error = "bad_request", message = "securityId обязателен; minutes — от 1 до 60" });
+    if (key.Length == 0 || min is < 1 or > 1440)
+        return Results.BadRequest(new { error = "bad_request", message = "securityId обязателен; minutes — от 1 до 1440" });
 
-try { await catalog.EnsureReadyAsync(ct); }
+    try { await catalog.EnsureReadyAsync(ct); }
 catch (Exception ex) when (ex is not OperationCanceledException)
     {
         return Results.Json(new { error = "security_directory_unavailable", message = "Справочник инструментов временно недоступен" },
@@ -88,8 +88,8 @@ app.MapGet("/api/history/pressure", async (string securityId, int? minutes, Indi
 {
     var key = securityId?.Trim().ToUpperInvariant() ?? "";
     var min = minutes ?? 30;
-    if (key.Length == 0 || min is < 1 or > 60)
-        return Results.BadRequest(new { error = "bad_request", message = "securityId обязателен; minutes — от 1 до 60" });
+    if (key.Length == 0 || min is < 1 or > 1440)
+        return Results.BadRequest(new { error = "bad_request", message = "securityId обязателен; minutes — от 1 до 1440" });
 
     try { await catalog.EnsureReadyAsync(ct); }
     catch (Exception ex) when (ex is not OperationCanceledException)

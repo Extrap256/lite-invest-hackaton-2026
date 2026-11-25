@@ -6,7 +6,7 @@ namespace Hack.Core.Indicators
     /// Состояния по инструментам
     /// При отписке НЕ удаляем — история и окно живут дальше
     /// </summary>
-    public sealed class IndicatorStore(TimeSpan window, int historyCapacity = 3600)
+    public sealed class IndicatorStore(TimeSpan window, int historyCapacity = 86_400)
     {
         private readonly Dictionary<string, IndicatorState> _states = new(StringComparer.OrdinalIgnoreCase);
         private readonly Lock _gate = new();
