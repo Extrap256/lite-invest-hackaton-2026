@@ -1,9 +1,15 @@
 import { type Api, type PressureEvent, type PressurePoint, type StatusEvent, type Widget, readPalette } from '@hack/shared';
 import { drawGauge, drawHistory, type ChartPoint } from './render';
 
-const RETENTION_SEC = 3600;
-const RANGES = [60, 300, 900, 1800, 3600] as const;
+const RETENTION_SEC = 86400; // держим до суток под диапазон 1д
+const RANGES = [60, 300, 900, 1800, 3600, 21600, 86400] as const;
 const nf = new Intl.NumberFormat('ru-RU');
+
+function rangeLabel(r: number): string {
+  if (r < 3600) return `${r / 60}м`;
+  if (r < 86400) return `${r / 3600}ч`;
+  return `${r / 86400}д`;
+}
 
 export function createPressureWidget(api: Api): Widget {
   let securityId: string | null = null;
@@ -24,7 +30,7 @@ export function createPressureWidget(api: Api): Widget {
   root.innerHTML = `
     <div class="pw-head">
       <div class="pw-ranges">
-        ${RANGES.map(r => `<button type="button" data-range="${r}">${r < 3600 ? (r/60)+'м' : (r/3600)+'ч'}</button>`).join('')}
+        ${RANGES.map(r => `<button type="button" data-range="${r}">${rangeLabel(r)}</button>`).join('')}
       </div>
       <span class="pw-status"></span>
     </div>
@@ -72,7 +78,7 @@ export function createPressureWidget(api: Api): Widget {
   async function loadHistory(id: string): Promise<void> {
     const seq = ++fetchSeq;
     try {
-      const resp = await api.pressureHistory(id, Math.ceil(rangeSec / 60));
+      const resp = await api.pressureHistory(id, 60); // 6ч/1д дособираются live
       if (disposed || seq !== fetchSeq || securityId !== id) return;
       points.clear(); merge(resp.points); chartDirty = true;
     } catch { /* история недоступна */ }

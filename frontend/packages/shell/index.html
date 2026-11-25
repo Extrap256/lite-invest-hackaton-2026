@@ -25,12 +25,10 @@
     <section class="tile" id="tile-ofi" data-widget="ofi">
       <div class="tile-head" data-drag><span>Order Flow Imbalance</span><span class="tile-hint">drag · dblclick = reset</span></div>
       <div class="tile-body"><div id="widget-ofi" class="slot"></div></div>
-      <div class="tile-resize" data-resize></div>
     </section>
     <section class="tile" id="tile-pressure" data-widget="pressure">
       <div class="tile-head" data-drag><span>Order Book Pressure</span><span class="tile-hint">drag · dblclick = reset</span></div>
       <div class="tile-body"><div id="widget-pressure" class="slot"></div></div>
-      <div class="tile-resize" data-resize></div>
     </section>
   </main>
   <footer class="foot">Контракт v0.2 · бек: <span id="api-url"></span></footer>
@@ -47,13 +45,15 @@
       <h3>Управление</h3>
       <ul>
         <li><b>Перетаскивание</b> — за шапку виджета.</li>
-        <li><b>Размер</b> — за правый нижний угол.</li>
+        <li><b>Размер</b> — потяни за любой из четырёх уголков окна.</li>
         <li><b>Сброс раскладки</b> — кнопка ↺ или двойной клик по шапке.</li>
         <li><b>Показать/скрыть</b> — чекбоксы OFI / Pressure в панели.</li>
         <li><b>Тема</b> — кнопка ◑; выбор сохраняется в браузере.</li>
-        <li><b>Диапазоны графика</b> — 1м / 5м / 15м / 30м / 1ч, кнопки над графиком.</li>
+        <li><b>Диапазоны графика</b> — 1м / 5м / 15м / 30м / 1ч / 6ч* / 1д*, кнопки над графиком.</li>
         <li><b>Hover</b> — крестик и подсказка со временем и значением.</li>
       </ul>
+      <ul>
+      </ul>Примечание: 6ч и 1д показывают доступные данные: история сервера ограничена 60 минутами (контракт v0.2), дальше график дособирается live-потоком с момента открытия страницы.</li>
     </section>
     <section>
       <h3>Состояния</h3>

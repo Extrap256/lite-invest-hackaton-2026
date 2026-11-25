@@ -72,10 +72,20 @@ export function drawOfiChart(ctx: CanvasRenderingContext2D, w: number, h: number
     ctx.strokeStyle = p.line; ctx.lineWidth = 1.5; ctx.stroke();
   }
 
+   function fmtAxis(sec: number, rangeSec: number): string {
+  const d = new Date(sec * 1000);
+  if (rangeSec >= 86400) {
+    return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) + ' ' +
+           d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', hour12: false });
+  }
+  if (rangeSec >= 21600) return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', hour12: false });
+  return fmtTime(sec);
+}
+
   ctx.fillStyle = p.textDim; ctx.textAlign = 'center'; ctx.font = '10px Consolas, monospace';
   for (const t of [0, 0.5, 1]) {
     const sec = x0 + rangeSec * t;
-    ctx.fillText(fmtTime(sec), Math.min(Math.max(x(sec), padL + 18), w - padR - 18), h - 5);
+    ctx.fillText(fmtAxis(sec, rangeSec), Math.min(Math.max(x(sec), padL + 18), w - padR - 18), h - 5);
   }
 
   if (hoverX !== null && hoverX >= padL && hoverX <= w - padR) {

@@ -119,19 +119,28 @@ function makeDraggable(key: string, head: HTMLElement, tile: HTMLElement): void 
     applyLayout(); saveLayout();
   });
 }
-function makeResizable(key: string, handle: HTMLElement): void {
+const MIN_W = 20, MIN_H = 20;
+type Corner = 'nw' | 'ne' | 'sw' | 'se';
+
+function makeResizable(key: string, handle: HTMLElement, corner: Corner): void {
   handle.addEventListener('pointerdown', (e) => {
     e.preventDefault(); e.stopPropagation();
     handle.setPointerCapture(e.pointerId);
     const rect = board.getBoundingClientRect();
-    const startW = layout[key].w, startH = layout[key].h;
+    const pxX = rect.width / 100, pxY = rect.height / 100;
+    const s = { ...layout[key] };
     const startX = e.clientX, startY = e.clientY;
-    const pxPerPctX = rect.width / 100, pxPerPctY = rect.height / 100;
+    const left = corner === 'nw' || corner === 'sw';
+    const top = corner === 'nw' || corner === 'ne';
     const move = (ev: PointerEvent) => {
-      const dw = (ev.clientX - startX) / pxPerPctX;
-      const dh = (ev.clientY - startY) / pxPerPctY;
-      layout[key].w = Math.max(20, Math.min(100 - layout[key].l, startW + dw));
-      layout[key].h = Math.max(20, Math.min(100 - layout[key].t, startH + dh));
+      const dx = (ev.clientX - startX) / pxX;
+      const dy = (ev.clientY - startY) / pxY;
+      let l: number, t: number, w: number, h: number;
+      if (left) { w = Math.max(MIN_W, Math.min(s.l + s.w, s.w - dx)); l = s.l + s.w - w; }
+      else      { w = Math.max(MIN_W, Math.min(100 - s.l, s.w + dx)); l = s.l; }
+      if (top)  { h = Math.max(MIN_H, Math.min(s.t + s.h, s.h - dy)); t = s.t + s.h - h; }
+      else      { h = Math.max(MIN_H, Math.min(100 - s.t, s.h + dy)); t = s.t; }
+      layout[key] = { ...layout[key], l, t, w, h };
       applyLayout();
     };
     const up = (ev: PointerEvent) => {
@@ -144,11 +153,18 @@ function makeResizable(key: string, handle: HTMLElement): void {
     handle.addEventListener('pointerup', up);
   });
 }
+
 for (const [k, tile] of Object.entries(tiles)) {
   makeDraggable(k, tile.querySelector<HTMLElement>('[data-drag]')!, tile);
-  makeResizable(k, tile.querySelector<HTMLElement>('[data-resize]')!);
+  for (const corner of ['nw', 'ne', 'sw', 'se'] as Corner[]) {
+    const h = document.createElement('div');
+    h.className = 'tile-resize';
+    h.dataset.corner = corner;
+    h.title = 'Потяни, чтобы изменить размер';
+    tile.appendChild(h);
+    makeResizable(k, h, corner);
+  }
 }
-
 // --- справка ---
 helpBtn.addEventListener('click', () => helpDialog.showModal());
 
