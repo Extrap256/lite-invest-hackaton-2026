@@ -46,11 +46,22 @@ export function drawOfiChart(ctx: CanvasRenderingContext2D, w: number, h: number
   }
   segments.push(cur);
 
-  const fill = ctx.createLinearGradient(0, padT, 0, padT + ph);
-  fill.addColorStop(0, withAlpha(p.green, 0.22));
-  fill.addColorStop(0.5, withAlpha(p.green, 0));
-  fill.addColorStop(0.5, withAlpha(p.red, 0));
-  fill.addColorStop(1, withAlpha(p.red, 0.22));
+//градиент по видимому диапазону значений с нулём внутри,
+  // как в widget-pressure: отклонения от нуля быстро набирают цвет,
+  // даже если на экране был большой выброс противоположного знака
+  let visMin = 0, visMax = 0;
+  for (const pt of visible) {
+    if (pt.sum < visMin) visMin = pt.sum;
+    if (pt.sum > visMax) visMax = pt.sum;
+  }
+  let lo = visMin, hi = visMax;
+  if (hi - lo < 1e-9) { hi += 1; lo -= 1; } // плоский ряд — не рисуем артефакт
+  const tParity = hi / (hi - lo);           // прозрачная точка градиента ровно на нуле
+  const fill = ctx.createLinearGradient(0, y(hi), 0, y(lo));
+  fill.addColorStop(0, withAlpha(p.green, 0.25));
+  fill.addColorStop(tParity, withAlpha(p.green, 0));
+  fill.addColorStop(tParity, withAlpha(p.red, 0));
+  fill.addColorStop(1, withAlpha(p.red, 0.25));
 
   for (const seg of segments) {
     if (seg.length < 2) {

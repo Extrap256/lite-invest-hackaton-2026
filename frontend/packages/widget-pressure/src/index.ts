@@ -1,8 +1,8 @@
 import { type Api, type PressureEvent, type PressurePoint, type StatusEvent, type Widget, readPalette } from '@hack/shared';
 import { drawGauge, drawHistory, type ChartPoint } from './render';
 
-const RETENTION_SEC = 86400; // держим до суток под диапазон 1д
-const RANGES = [60, 300, 900, 1800, 3600, 21600, 86400] as const;
+const RETENTION_SEC = 3600;
+const RANGES = [60, 300, 900, 1800, 3600, 21600, 43200, 86400] as const;
 const nf = new Intl.NumberFormat('ru-RU');
 
 function rangeLabel(r: number): string {
@@ -143,11 +143,15 @@ export function createPressureWidget(api: Api): Widget {
       if (e.reset && securityId) void loadHistory(securityId);
     },
     onStatus(s: StatusEvent) {
-      root.classList.toggle('pw-dim', s.state !== 'live');
-      statusEl.textContent = s.state === 'live' ? ''
-        : s.state === 'reconnecting' ? 'reconnecting…' : (s.message ?? 'error');
-      statusEl.dataset.state = s.state;
-    },
+  // мульти-инструмент: чужой Status игнорируем;
+  // securityId: null = глобальный статус бека — применяем ко всем
+  if (s.securityId && securityId &&
+      s.securityId.toUpperCase() !== securityId.toUpperCase()) return;
+  root.classList.toggle('pw-dim', s.state !== 'live');
+  statusEl.textContent = s.state === 'live' ? ''
+    : s.state === 'reconnecting' ? 'reconnecting…' : (s.message ?? 'error');
+  statusEl.dataset.state = s.state;
+},
     dispose() {
       disposed = true; cancelAnimationFrame(raf);
       ro.disconnect(); themeObs.disconnect(); root.remove();
@@ -168,7 +172,7 @@ function injectStyles(): void {
     .pw-ranges button.active { background: var(--c-accent); color: var(--c-text); border-color: var(--c-accent); }
     .pw-status { font-size: 11px; color: var(--c-amber); }
     .pw-status[data-state="error"] { color: var(--c-red); }
-    .pw-gauge { display: block; width: 100%; height: 150px; flex: none; }
+    .pw-gauge { display: block; width: 100%; height: 170px; flex: none; }
     .pw-vols { display: flex; align-items: center; gap: 8px; font-family: Consolas, monospace; font-size: 12px; }
     .pw-bid { color: var(--c-green); white-space: nowrap; }
     .pw-ask { color: var(--c-red); white-space: nowrap; }

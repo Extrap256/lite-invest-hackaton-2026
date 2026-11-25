@@ -1,8 +1,8 @@
 import { type Api, type OfiEvent, type StatusEvent, type Widget, readPalette } from '@hack/shared';
 import { drawOfiChart, type ChartPoint } from './render';
 
-const RETENTION_SEC = 86400; // держим до суток под диапазон 1д
-const RANGES = [60, 300, 900, 1800, 3600, 21600, 86400] as const;
+const RETENTION_SEC = 3600;
+const RANGES = [60, 300, 900, 1800, 3600, 21600, 43200, 86400] as const;
 const nf = new Intl.NumberFormat('ru-RU');
 
 function rangeLabel(r: number): string {
@@ -163,11 +163,15 @@ export function createOfiWidget(api: Api): Widget {
       if (e.reset && securityId) void loadHistory(securityId);
     },
     onStatus(s: StatusEvent) {
-      root.classList.toggle('ow-dim', s.state !== 'live');
-      statusEl.textContent = s.state === 'live' ? ''
-        : s.state === 'reconnecting' ? 'reconnecting…' : (s.message ?? 'error');
-      statusEl.dataset.state = s.state;
-    },
+  // мульти-инструмент: чужой Status игнорируем;
+  // securityId: null = глобальный статус бека — применяем ко всем
+  if (s.securityId && securityId &&
+      s.securityId.toUpperCase() !== securityId.toUpperCase()) return;
+  root.classList.toggle('ow-dim', s.state !== 'live');
+  statusEl.textContent = s.state === 'live' ? ''
+    : s.state === 'reconnecting' ? 'reconnecting…' : (s.message ?? 'error');
+  statusEl.dataset.state = s.state;
+},
     dispose() {
       disposed = true; cancelAnimationFrame(raf); ro.disconnect(); themeObs.disconnect(); root.remove();
     },
