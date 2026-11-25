@@ -14,6 +14,19 @@ namespace Hack.Core.Tests
                 bid, ask);
 
         [Fact]
+        public void Default_capacity_keeps_24_hours()
+        {
+            var state = new IndicatorState("SBER@TQBR", TimeSpan.FromSeconds(60));
+            state.OnBook(View(0, 308.50m, 100, 308.52m, 100));
+            for (var s = 1; s <= 86_401; s++) state.Sample(T0.AddSeconds(s), true);
+
+            var h = state.GetOfiHistory(T0);
+            Assert.Equal(86_400, h.Count);
+            Assert.Equal(T0.AddSeconds(2), h[0].Timestamp);      // первая секунда вытеснена
+            Assert.Equal(T0.AddSeconds(86_401), h[^1].Timestamp);
+        }
+
+        [Fact]
         public void Sampler_writes_one_point_per_second()
         {
             var state = new IndicatorState("SBER@TQBR", TimeSpan.FromSeconds(60));
