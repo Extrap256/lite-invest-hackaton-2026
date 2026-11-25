@@ -71,9 +71,11 @@ namespace Hack.Cassandra.Hubs
                     ? DateTimeOffset.FromUnixTimeMilliseconds(ms) - MoscowShift
                     : receivedAt; // веб при отсутствии t подставляет время приема
 
-                var isBuy = !el.TryGetProperty("type", out var type)
-                    || !type.TryGetInt32(out var side)
-                    || side == 0;
+                // Наблюдение 25.11: type — константа 1 (не сторона!), сторона в s: 0 — buy, 1 — sell.
+                // Подтверждено сверкой с лучшими ценами: s=0 у аска, s=1 у бида. Fallback — type (как веб)
+                var isBuy = el.TryGetProperty("s", out var sVal) && sVal.ValueKind == JsonValueKind.Number && sVal.TryGetInt32(out var sideVal)
+                    ? sideVal == 0
+                    : !el.TryGetProperty("type", out var type) || !type.TryGetInt32(out var side) || side == 0;
                 trades.Add(new TradePrint((long)Math.Round(p.GetDouble()), v.GetDouble(), time, isBuy));
             }
 
