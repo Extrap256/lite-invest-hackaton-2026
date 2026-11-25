@@ -1,10 +1,10 @@
+import type { Palette } from '@hack/shared';
 export interface ChartPoint { sec: number; sum: number; }
-
-const GRID = '#232d45', ZERO = '#3a4664', TEXT = '#7d8aa5', LINE = '#9db8e8';
 const nf = new Intl.NumberFormat('ru-RU');
 
 export function drawOfiChart(ctx: CanvasRenderingContext2D, w: number, h: number,
-                            points: ChartPoint[], rangeSec: number, hoverX: number | null): void {
+                             points: ChartPoint[], rangeSec: number, hoverX: number | null,
+                             p: Palette): void {
   ctx.clearRect(0, 0, w, h);
   const padL = 52, padR = 8, padT = 8, padB = 18;
   const pw = w - padL - padR, ph = h - padT - padB;
@@ -14,32 +14,30 @@ export function drawOfiChart(ctx: CanvasRenderingContext2D, w: number, h: number
   const x0 = newest - rangeSec;
   const x = (sec: number) => padL + ((sec - x0) / rangeSec) * pw;
 
-  const visible = points.filter(p => p.sec >= x0);
+  const visible = points.filter(pt => pt.sec >= x0);
   let maxAbs = 0;
-  for (const p of visible) maxAbs = Math.max(maxAbs, Math.abs(p.sum));
+  for (const pt of visible) maxAbs = Math.max(maxAbs, Math.abs(pt.sum));
   if (maxAbs < 1) maxAbs = 1;
   const y = (sum: number) => padT + (1 - (sum + maxAbs) / (2 * maxAbs)) * ph;
 
-  // сетка: +max, 0 (пунктир), -max
   ctx.font = '10px Consolas, monospace'; ctx.textAlign = 'right';
   for (const v of [maxAbs, 0, -maxAbs]) {
     const yy = y(v);
-    ctx.strokeStyle = v === 0 ? ZERO : GRID;
+    ctx.strokeStyle = v === 0 ? p.zero : p.grid;
     ctx.setLineDash(v === 0 ? [4, 4] : []);
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = TEXT;
+    ctx.fillStyle = p.textDim;
     ctx.fillText(fmtShort(v), padL - 5, yy + 3);
   }
 
   if (!visible.length) {
-    ctx.textAlign = 'center'; ctx.fillStyle = TEXT; ctx.font = '12px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center'; ctx.fillStyle = p.textDim; ctx.font = '12px "Segoe UI", sans-serif';
     ctx.fillText('нет истории', padL + pw / 2, padT + ph / 2);
     return;
   }
 
-  // сегменты: пропущенная секунда = разрыв данных, не интерполируем
   const segments: ChartPoint[][] = [];
   let cur: ChartPoint[] = [visible[0]];
   for (let i = 1; i < visible.length; i++) {
@@ -49,20 +47,20 @@ export function drawOfiChart(ctx: CanvasRenderingContext2D, w: number, h: number
   segments.push(cur);
 
   const fill = ctx.createLinearGradient(0, padT, 0, padT + ph);
-  fill.addColorStop(0, 'rgba(74,222,128,0.22)');
-  fill.addColorStop(0.5, 'rgba(74,222,128,0)');
-  fill.addColorStop(0.5, 'rgba(248,113,113,0)');
-  fill.addColorStop(1, 'rgba(248,113,113,0.22)');
+  fill.addColorStop(0, withAlpha(p.green, 0.22));
+  fill.addColorStop(0.5, withAlpha(p.green, 0));
+  fill.addColorStop(0.5, withAlpha(p.red, 0));
+  fill.addColorStop(1, withAlpha(p.red, 0.22));
 
   for (const seg of segments) {
     if (seg.length < 2) {
-      ctx.fillStyle = LINE;
+      ctx.fillStyle = p.line;
       ctx.beginPath(); ctx.arc(x(seg[0].sec), y(seg[0].sum), 2, 0, 2 * Math.PI); ctx.fill();
       continue;
     }
     ctx.beginPath();
     ctx.moveTo(x(seg[0].sec), y(seg[0].sum));
-    for (const p of seg.slice(1)) ctx.lineTo(x(p.sec), y(p.sum));
+    for (const pt of seg.slice(1)) ctx.lineTo(x(pt.sec), y(pt.sum));
     ctx.lineTo(x(seg[seg.length - 1].sec), y(0));
     ctx.lineTo(x(seg[0].sec), y(0));
     ctx.closePath();
@@ -70,47 +68,49 @@ export function drawOfiChart(ctx: CanvasRenderingContext2D, w: number, h: number
 
     ctx.beginPath();
     ctx.moveTo(x(seg[0].sec), y(seg[0].sum));
-    for (const p of seg.slice(1)) ctx.lineTo(x(p.sec), y(p.sum));
-    ctx.strokeStyle = LINE; ctx.lineWidth = 1.5; ctx.stroke();
+    for (const pt of seg.slice(1)) ctx.lineTo(x(pt.sec), y(pt.sum));
+    ctx.strokeStyle = p.line; ctx.lineWidth = 1.5; ctx.stroke();
   }
 
-  // подписи времени
-  ctx.fillStyle = TEXT; ctx.textAlign = 'center'; ctx.font = '10px Consolas, monospace';
+  ctx.fillStyle = p.textDim; ctx.textAlign = 'center'; ctx.font = '10px Consolas, monospace';
   for (const t of [0, 0.5, 1]) {
     const sec = x0 + rangeSec * t;
     ctx.fillText(fmtTime(sec), Math.min(Math.max(x(sec), padL + 18), w - padR - 18), h - 5);
   }
 
-  // hover: крестик + подсказка
   if (hoverX !== null && hoverX >= padL && hoverX <= w - padR) {
     const sec = x0 + ((hoverX - padL) / pw) * rangeSec;
     let best = visible[0];
-    for (const p of visible) if (Math.abs(p.sec - sec) < Math.abs(best.sec - sec)) best = p;
+    for (const pt of visible) if (Math.abs(pt.sec - sec) < Math.abs(best.sec - sec)) best = pt;
     const bx = x(best.sec), by = y(best.sum);
-    ctx.strokeStyle = '#4c6fff'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+    ctx.strokeStyle = p.accent; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(bx, padT); ctx.lineTo(bx, padT + ph); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(bx, by, 3, 0, 2 * Math.PI); ctx.fill();
+    ctx.fillStyle = p.hover; ctx.beginPath(); ctx.arc(bx, by, 3, 0, 2 * Math.PI); ctx.fill();
 
     const label = `${fmtTime(best.sec)}  ${(best.sum > 0 ? '+' : '') + nf.format(best.sum)}`;
     ctx.font = '11px Consolas, monospace';
     const tw = ctx.measureText(label).width + 12;
     const tx = Math.min(Math.max(bx - tw / 2, padL), w - padR - tw);
     const ty = Math.max(by - 26, padT);
-    ctx.fillStyle = '#1b2438'; ctx.strokeStyle = '#2a3654';
+    ctx.fillStyle = p.tooltipBg; ctx.strokeStyle = p.tooltipBorder;
     ctx.beginPath(); ctx.roundRect(tx, ty, tw, 18, 4); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#d7deeb'; ctx.textAlign = 'left';
+    ctx.fillStyle = p.text; ctx.textAlign = 'left';
     ctx.fillText(label, tx + 6, ty + 13);
   }
 }
 
+function withAlpha(hex: string, a: number): string {
+  const h = hex.replace('#','');
+  const r = parseInt(h.substring(0,2),16), g = parseInt(h.substring(2,4),16), b = parseInt(h.substring(4,6),16);
+  return `rgba(${r},${g},${b},${a})`;
+}
 function fmtShort(v: number): string {
   const a = Math.abs(v);
-  if (a >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`;
-  if (a >= 1_000) return `${(v / 1_000).toFixed(1)}k`;
+  if (a >= 1_000_000) return `${(v/1e6).toFixed(1)}M`;
+  if (a >= 1_000) return `${(v/1e3).toFixed(1)}k`;
   return String(Math.round(v));
 }
-
 function fmtTime(sec: number): string {
   return new Date(sec * 1000).toLocaleTimeString('ru-RU', { hour12: false });
 }

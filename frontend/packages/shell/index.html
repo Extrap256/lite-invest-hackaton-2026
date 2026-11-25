@@ -1,26 +1,70 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Hack · OFI + Pressure</title>
 </head>
 <body>
-  <header class="top">
+  <header class="toolbar">
     <div class="brand">HACK<span>OFI · Pressure</span></div>
     <div class="picker" id="picker">
-      <input id="symbol-input" type="text" placeholder="Поиск бумаги: SBER, VTBR…" autocomplete="off" />
+      <input id="symbol-input" type="text" placeholder="Поиск: SBER, GAZP…" autocomplete="off" />
       <div id="symbol-list" class="symbol-list" hidden></div>
     </div>
     <span id="current-symbol" class="current">—</span>
+    <label class="toggle"><input type="checkbox" id="show-ofi" checked /><span>OFI</span></label>
+    <label class="toggle"><input type="checkbox" id="show-pressure" checked /><span>Pressure</span></label>
+    <button id="reset-layout" title="Сбросить раскладку (или двойной клик по шапке)">↺</button>
+    <button id="help-btn" title="Справка">?</button>
+    <button id="theme-btn" title="Сменить тему">◑</button>
     <span id="status-pill" class="pill" data-state="reconnecting">…</span>
   </header>
   <div id="banner" class="banner" hidden></div>
-  <main class="grid">
-    <section class="panel"><h2>Order Flow Imbalance</h2><div id="widget-ofi" class="slot"></div></section>
-    <section class="panel"><h2>Order Book Pressure</h2><div id="widget-pressure" class="slot"></div></section>
+  <main class="board" id="board">
+    <section class="tile" id="tile-ofi" data-widget="ofi">
+      <div class="tile-head" data-drag><span>Order Flow Imbalance</span><span class="tile-hint">drag · dblclick = reset</span></div>
+      <div class="tile-body"><div id="widget-ofi" class="slot"></div></div>
+      <div class="tile-resize" data-resize></div>
+    </section>
+    <section class="tile" id="tile-pressure" data-widget="pressure">
+      <div class="tile-head" data-drag><span>Order Book Pressure</span><span class="tile-hint">drag · dblclick = reset</span></div>
+      <div class="tile-body"><div id="widget-pressure" class="slot"></div></div>
+      <div class="tile-resize" data-resize></div>
+    </section>
   </main>
   <footer class="foot">Контракт v0.2 · бек: <span id="api-url"></span></footer>
+
+  <dialog id="help-dialog">
+    <form method="dialog"><button class="close">✕</button></form>
+    <h2>Справка</h2>
+    <section>
+      <h3>Метрики</h3>
+      <p><b>OFI (Order Flow Imbalance)</b> — дисбаланс потока заявок: сумма вкладов изменений лучших bid/ask за скользящее окно + агрессивные объёмы покупок/продаж за то же окно. Устойчивый перекос — опережающий сигнал движения цены.</p>
+      <p><b>Pressure</b> — давление стакана: доля bid-объёма в суммарном объёме книги (0..1). 0.5 — паритет, &gt;0.55 — перевес покупателей, &lt;0.45 — продавцов.</p>
+    </section>
+    <section>
+      <h3>Управление</h3>
+      <ul>
+        <li><b>Перетаскивание</b> — за шапку виджета.</li>
+        <li><b>Размер</b> — за правый нижний угол.</li>
+        <li><b>Сброс раскладки</b> — кнопка ↺ или двойной клик по шапке.</li>
+        <li><b>Показать/скрыть</b> — чекбоксы OFI / Pressure в панели.</li>
+        <li><b>Тема</b> — кнопка ◑; выбор сохраняется в браузере.</li>
+        <li><b>Диапазоны графика</b> — 1м / 5м / 15м / 30м / 1ч, кнопки над графиком.</li>
+        <li><b>Hover</b> — крестик и подсказка со временем и значением.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Состояния</h3>
+      <ul>
+        <li><b>LIVE</b> — бек отвечает, данные в реальном времени.</li>
+        <li><b>RECONNECTING</b> — панели тускнеют, данные не стираются.</li>
+        <li><b>ERROR</b> — красная плашка с причиной, без белого экрана.</li>
+        <li><b>reset: true</b> — перезапрос истории, на стыке дырка (контракт v0.2).</li>
+      </ul>
+    </section>
+  </dialog>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

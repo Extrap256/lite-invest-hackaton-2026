@@ -1,32 +1,30 @@
-import type { Api, PressureEvent, PressurePoint, StatusEvent, Widget } from '@hack/shared';
+import { type Api, type PressureEvent, type PressurePoint, type StatusEvent, type Widget, readPalette } from '@hack/shared';
 import { drawGauge, drawHistory, type ChartPoint } from './render';
 
-const RETENTION_SEC = 900; // храним 15 минут
-const RANGES = [60, 300, 900] as const;
+const RETENTION_SEC = 3600;
+const RANGES = [60, 300, 900, 1800, 3600] as const;
 const nf = new Intl.NumberFormat('ru-RU');
 
 export function createPressureWidget(api: Api): Widget {
-  // состояние в замыкании — аналог приватных полей класса
   let securityId: string | null = null;
-  const points = new Map<number, number>(); // epochSec -> ratio
-  let target = 0.5, shown = 0.5;            // стрелка: цель и анимированное значение
+  const points = new Map<number, number>();
+  let target = 0.5, shown = 0.5;
   let bidVolume = 0, askVolume = 0;
   let hasData = false;
   let rangeSec = 300;
   let hoverX: number | null = null;
   let gaugeDirty = true, chartDirty = true;
-  let fetchSeq = 0;                          // защита от гонки при смене бумаги
+  let fetchSeq = 0;
   let raf = 0;
   let disposed = false;
 
-  // --- DOM ---
   injectStyles();
   const root = document.createElement('div');
   root.className = 'pw-root';
   root.innerHTML = `
     <div class="pw-head">
       <div class="pw-ranges">
-        ${RANGES.map(r => `<button type="button" data-range="${r}">${r / 60}м</button>`).join('')}
+        ${RANGES.map(r => `<button type="button" data-range="${r}">${r < 3600 ? (r/60)+'м' : (r/3600)+'ч'}</button>`).join('')}
       </div>
       <span class="pw-status"></span>
     </div>
@@ -46,23 +44,19 @@ export function createPressureWidget(api: Api): Widget {
   const statusEl = root.querySelector<HTMLSpanElement>('.pw-status')!;
   const rangeButtons = [...root.querySelectorAll<HTMLButtonElement>('.pw-ranges button')];
 
-  for (const b of rangeButtons) {
-    b.addEventListener('click', () => {
-      rangeSec = Number(b.dataset.range);
-      updateRangeButtons();
-      chartDirty = true;
-    });
-  }
+  for (const b of rangeButtons) b.addEventListener('click', () => {
+    rangeSec = Number(b.dataset.range); updateRangeButtons(); chartDirty = true;
+  });
   chartCanvas.addEventListener('mousemove', e => { hoverX = e.offsetX; chartDirty = true; });
   chartCanvas.addEventListener('mouseleave', () => { hoverX = null; chartDirty = true; });
 
   const ro = new ResizeObserver(() => { gaugeDirty = chartDirty = true; });
+  const themeObs = new MutationObserver(() => { gaugeDirty = chartDirty = true; });
 
   function updateRangeButtons(): void {
     for (const b of rangeButtons) b.classList.toggle('active', Number(b.dataset.range) === rangeSec);
   }
 
-  // --- данные ---
   function merge(list: PressurePoint[]): void {
     for (const p of list) {
       const sec = Math.floor(Date.parse(p.timestamp) / 1000);
@@ -72,23 +66,18 @@ export function createPressureWidget(api: Api): Widget {
     for (const sec of points.keys()) if (sec > newest) newest = sec;
     for (const sec of points.keys()) if (sec < newest - RETENTION_SEC) points.delete(sec);
   }
-
   function sortedPoints(): ChartPoint[] {
     return [...points.entries()].map(([sec, ratio]) => ({ sec, ratio })).sort((a, b) => a.sec - b.sec);
   }
-
   async function loadHistory(id: string): Promise<void> {
     const seq = ++fetchSeq;
     try {
-      const resp = await api.pressureHistory(id, RETENTION_SEC / 60);
+      const resp = await api.pressureHistory(id, Math.ceil(rangeSec / 60));
       if (disposed || seq !== fetchSeq || securityId !== id) return;
-      points.clear();          // контракт: reset → заменить серией из REST (не стереть в ноль)
-      merge(resp.points);
-      chartDirty = true;
-    } catch { /* история недоступна — live-события наполнят график */ }
+      points.clear(); merge(resp.points); chartDirty = true;
+    } catch { /* история недоступна */ }
   }
 
-  // --- отрисовка (rAF, рисуем только при изменениях) ---
   function fit(canvas: HTMLCanvasElement): void {
     const dpr = window.devicePixelRatio || 1;
     const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
@@ -102,13 +91,14 @@ export function createPressureWidget(api: Api): Widget {
     else if (shown !== target) { shown = target; gaugeDirty = true; }
 
     const dpr = window.devicePixelRatio || 1;
+    const p = readPalette();
     if (gaugeDirty) {
       fit(gaugeCanvas);
       const ctx = gaugeCanvas.getContext('2d');
       if (ctx) {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         drawGauge(ctx, gaugeCanvas.clientWidth, gaugeCanvas.clientHeight,
-          shown, hasData, hasData && bidVolume + askVolume === 0);
+          shown, hasData, hasData && bidVolume + askVolume === 0, p);
       }
       bidEl.textContent = `BID ${nf.format(Math.round(bidVolume))}`;
       askEl.textContent = `ASK ${nf.format(Math.round(askVolume))}`;
@@ -120,37 +110,30 @@ export function createPressureWidget(api: Api): Widget {
       const ctx = chartCanvas.getContext('2d');
       if (ctx) {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        drawHistory(ctx, chartCanvas.clientWidth, chartCanvas.clientHeight, sortedPoints(), rangeSec, hoverX);
+        drawHistory(ctx, chartCanvas.clientWidth, chartCanvas.clientHeight, sortedPoints(), rangeSec, hoverX, p);
       }
       chartDirty = false;
     }
     raf = requestAnimationFrame(frame);
   }
 
-  // --- интерфейс виджета ---
   return {
     mount(container) {
       container.appendChild(root);
-      ro.observe(gaugeCanvas);
-      ro.observe(chartCanvas);
+      ro.observe(gaugeCanvas); ro.observe(chartCanvas);
+      themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
       updateRangeButtons();
       raf = requestAnimationFrame(frame);
     },
     onSecurityChanged(id) {
-      securityId = id;
-      points.clear();
-      hasData = false; bidVolume = askVolume = 0;
-      target = shown = 0.5;
-      gaugeDirty = chartDirty = true;
-      void loadHistory(id);
+      securityId = id; points.clear(); hasData = false; bidVolume = askVolume = 0;
+      target = shown = 0.5; gaugeDirty = chartDirty = true; void loadHistory(id);
     },
     onPressure(e: PressureEvent) {
       if (securityId !== null && e.securityId.toUpperCase() !== securityId.toUpperCase()) return;
-      hasData = true;
-      target = e.ratio;
+      hasData = true; target = e.ratio;
       bidVolume = e.bidVolume; askVolume = e.askVolume;
-      merge(e.history);
-      chartDirty = true;
+      merge(e.history); chartDirty = true;
       if (e.reset && securityId) void loadHistory(securityId);
     },
     onStatus(s: StatusEvent) {
@@ -160,10 +143,8 @@ export function createPressureWidget(api: Api): Widget {
       statusEl.dataset.state = s.state;
     },
     dispose() {
-      disposed = true;
-      cancelAnimationFrame(raf);
-      ro.disconnect();
-      root.remove();
+      disposed = true; cancelAnimationFrame(raf);
+      ro.disconnect(); themeObs.disconnect(); root.remove();
     },
   };
 }
@@ -174,19 +155,19 @@ function injectStyles(): void {
   style.id = 'pw-styles';
   style.textContent = `
     .pw-root { display: flex; flex-direction: column; height: 100%; gap: 6px; }
-    .pw-head { display: flex; align-items: center; justify-content: space-between; }
-    .pw-ranges { display: flex; gap: 4px; }
-    .pw-ranges button { border: 1px solid #2a3654; background: none; color: #7d8aa5;
+    .pw-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+    .pw-ranges { display: flex; gap: 4px; flex-wrap: wrap; }
+    .pw-ranges button { border: 1px solid var(--c-border); background: none; color: var(--c-textDim);
       border-radius: 5px; padding: 2px 8px; font-size: 11px; cursor: pointer; }
-    .pw-ranges button.active { background: #223052; color: #d7deeb; border-color: #4c6fff; }
-    .pw-status { font-size: 11px; color: #facc15; }
-    .pw-status[data-state="error"] { color: #f87171; }
+    .pw-ranges button.active { background: var(--c-accent); color: var(--c-text); border-color: var(--c-accent); }
+    .pw-status { font-size: 11px; color: var(--c-amber); }
+    .pw-status[data-state="error"] { color: var(--c-red); }
     .pw-gauge { display: block; width: 100%; height: 150px; flex: none; }
     .pw-vols { display: flex; align-items: center; gap: 8px; font-family: Consolas, monospace; font-size: 12px; }
-    .pw-bid { color: #4ade80; white-space: nowrap; }
-    .pw-ask { color: #f87171; white-space: nowrap; }
-    .pw-bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(248,113,113,.35); overflow: hidden; }
-    .pw-bar-bid { height: 100%; background: rgba(74,222,128,.8); width: 50%; }
+    .pw-bid { color: var(--c-green); white-space: nowrap; }
+    .pw-ask { color: var(--c-red); white-space: nowrap; }
+    .pw-bar { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--c-red) 35%, transparent); overflow: hidden; }
+    .pw-bar-bid { height: 100%; background: color-mix(in srgb, var(--c-green) 80%, transparent); width: 50%; }
     .pw-chart { display: block; width: 100%; flex: 1; min-height: 120px; }
     .pw-dim .pw-gauge, .pw-dim .pw-chart { opacity: .55; }
   `;
