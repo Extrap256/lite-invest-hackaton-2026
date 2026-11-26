@@ -11,7 +11,7 @@ export interface MarketHandlers {
 
 export class MarketClient {
   private readonly conn: HubConnection;
-  private current: string | null = null;
+  private readonly subs = new Set<string>();
 
   constructor(baseUrl: string, handlers: MarketHandlers) {
     this.conn = new HubConnectionBuilder()
@@ -30,19 +30,31 @@ export class MarketClient {
     this.conn.onreconnecting(() => handlers.onConnection?.('reconnecting'));
     this.conn.onreconnected(async () => {
       handlers.onConnection?.('live');
-      if (this.current) await this.conn.invoke('Subscribe', this.current); // сервер забыл подписку
+      // сервер забыл подписки упавшего соединения — переподписываем весь набор,
+      // по одной бумаге на вызов
+      for (const id of this.subs) await this.conn.invoke('Subscribe', id);
     });
     this.conn.onclose(() => handlers.onConnection?.('error'));
   }
 
-  get securityId(): string | null { return this.current; }
+  /** Все бумаги, на которые сейчас подписаны (для отладки и проверок shell). */
+  get securityIds(): string[] { return [...this.subs]; }
 
   async start(): Promise<void> { await this.conn.start(); }
 
-  async subscribe(securityId: string): Promise<void> {
-    if (this.current === securityId) return;
-    if (this.current) await this.conn.invoke('Unsubscribe', this.current);
-    this.current = securityId;
-    await this.conn.invoke('Subscribe', securityId);
+  async stop(): Promise<void> {
+    this.subs.clear();
+    await this.conn.stop();
+  }
+
+  async subscribe(id: string): Promise<void> {
+    if (this.subs.has(id)) return;
+    this.subs.add(id);
+    await this.conn.invoke('Subscribe', id);
+  }
+
+  async unsubscribe(id: string): Promise<void> {
+    if (!this.subs.delete(id)) return;
+    await this.conn.invoke('Unsubscribe', id);
   }
 }

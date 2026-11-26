@@ -1,26 +1,68 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Hack · OFI + Pressure</title>
 </head>
 <body>
-  <header class="top">
+  <header class="toolbar">
     <div class="brand">HACK<span>OFI · Pressure</span></div>
     <div class="picker" id="picker">
-      <input id="symbol-input" type="text" placeholder="Поиск бумаги: SBER, VTBR…" autocomplete="off" />
+      <input id="symbol-input" type="text" placeholder="Добавить бумагу: SBER, VTBR…" autocomplete="off" />
       <div id="symbol-list" class="symbol-list" hidden></div>
     </div>
-    <span id="current-symbol" class="current">—</span>
+    <div id="chips" class="chips"></div>
+    <label class="toggle"><input type="checkbox" id="show-ofi" checked /><span>OFI</span></label>
+    <label class="toggle"><input type="checkbox" id="show-pressure" checked /><span>Pressure</span></label>
+    <button id="reset-layout" title="Сбросить раскладку (или двойной клик по шапке)">↺</button>
+    <button id="help-btn" title="Справка">?</button>
+    <button id="theme-btn" title="Сменить тему">◑</button>
     <span id="status-pill" class="pill" data-state="reconnecting">…</span>
   </header>
   <div id="banner" class="banner" hidden></div>
-  <main class="grid">
-    <section class="panel"><h2>Order Flow Imbalance</h2><div id="widget-ofi" class="slot"></div></section>
-    <section class="panel"><h2>Order Book Pressure</h2><div id="widget-pressure" class="slot"></div></section>
-  </main>
-  <footer class="foot">Контракт v0.2 · бек: <span id="api-url"></span></footer>
+  <main class="board" id="board"></main>
+  <footer class="foot">Контракт v0.3 · бек: <span id="api-url"></span></footer>
+
+  <dialog id="help-dialog">
+    <form method="dialog"><button class="close" title="Закрыть">✕</button></form>
+    <h2>Справка</h2>
+    <section>
+      <h3>Метрики</h3>
+      <p><b>OFI (Order Flow Imbalance)</b> — дисбаланс потока заявок: сумма вкладов изменений лучших bid/ask за скользящее окно и агрессивные объёмы покупок/продаж за то же окно. Устойчивый перекос — опережающий сигнал движения цены.</p>
+      <p><b>Pressure</b> — давление стакана: доля bid-объёма в суммарном объёме книги. 0.5 — паритет, &gt;0.5 — перевес покупателей, &lt;0.5 — продавцов.</p>
+    </section>
+    <section>
+      <h3>Инструменты</h3>
+      <ul>
+        <li><b>Добавить</b> — поиск в панели: выбор бумаги добавляет пару виджетов, не убирая текущие.</li>
+        <li><b>Убрать</b> — крестик на чипе бумаги; одновременно не больше <b>4</b> инструментов.</li>
+        <li>Набор бумаг и раскладка сохраняются в браузере и переживают перезагрузку.</li>
+        <li>При добавлении/удалении бумаги раскладка пересобирается в сетку по умолчанию.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Управление</h3>
+      <ul>
+        <li><b>Перетаскивание</b> — за шапку виджета.</li>
+        <li><b>Размер</b> — потяни за любой из четырёх уголков окна.</li>
+        <li><b>Сброс раскладки</b> — кнопка ↺ или двойной клик по шапке.</li>
+        <li><b>Показать/скрыть</b> — чекбоксы OFI / Pressure в панели (для всех бумаг сразу).</li>
+        <li><b>Тема</b> — кнопка ◑; выбор сохраняется в браузере.</li>
+        <li><b>Диапазоны графика</b> — 1м / 5м / 15м / 30м / 1ч / 6ч / 12ч / 24ч, кнопки над графиком.</li>
+        <li><b>Hover</b> — крестик и подсказка со временем и значением.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Состояния</h3>
+      <ul>
+        <li><b>LIVE</b> — бек отвечает, данные в реальном времени.</li>
+        <li><b>RECONNECTING</b> — панели тускнеют, данные не стираются.</li>
+        <li><b>ERROR</b> — красная плашка с причиной, без белого экрана.</li>
+        <li><b>reset: true</b> — перезапрос истории, на стыке дырка (контракт v0.3).</li>
+      </ul>
+    </section>
+  </dialog>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
