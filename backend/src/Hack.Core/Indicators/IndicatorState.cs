@@ -7,7 +7,7 @@ namespace Hack.Core.Indicators
     /// Индикаторы одного инструмента: live + история 1 точка/сек
     /// Таймер сэмплера — в конвейере 1.6
     /// </summary>
-    public sealed class IndicatorState(string securityId, TimeSpan window, int historyCapacity = 3600)
+    public sealed class IndicatorState(string securityId, TimeSpan window, int historyCapacity = 86_400)
     {
         private readonly Lock _gate = new();
         private readonly OfiCalculator _ofi = new(window);

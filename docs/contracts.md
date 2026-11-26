@@ -1,5 +1,5 @@
 # Контракты Backend ↔️ Frontend
-Версия 0.2 · 22.11.2026 · Менять только через PR с ревью всех троих.
+Версия 0.3 · 25.11.2026 · Менять только через PR с ревью всех троих.
 Этот файл — источник правды.
 
 Общее: цены — decimal рубли (decimals учтён беком); объёмы — лоты (фьючерс — контракты);
@@ -71,7 +71,7 @@ GET /api/history/pressure?securityId=&minutes=30 →
 GET /api/history/ofi?securityId=&minutes=30 →
   { securityId, windowSeconds, points: { timestamp, value, windowSum }[] }
 ```
-- 1 точка в секунду; minutes 1..60 (default 30), до 3600 точек.
+- 1 точка в секунду; minutes 1..1440 (default 30), до 86400 точек.
 - value = Σ OFI-вкладов за секунду; windowSum = скользящее окно на конец секунды.
 - Пропущенная секунда = разрыв данных (обрыв upstream): рисовать дырку, не интерполировать.
 - История переживает реконнекты upstream. Нет данных → 200 с points: [].
@@ -86,6 +86,9 @@ GET /api/history/ofi?securityId=&minutes=30 →
 3. reconnecting — лоадер поверх последних данных; error — плашка с message; белого экрана нет.
 4. Рендер через rAF: события в буфер, отрисовка раз в кадр.
 5. Dev-порт строго 5173 (vite server.strictPort: true) — под него настроен CORS бека.
+
+## Changelog 0.2 → 0.3
+- Лимит истории: до 86400 точек (24 часа).
 
 ## Changelog 0.1 → 0.2
 - Добавлены OrderBook, /api/history/ofi, /api/health, Status.securityId (nullable).
