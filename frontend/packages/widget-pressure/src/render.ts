@@ -1,6 +1,5 @@
 import type { Palette } from '@hack/shared';
 export interface ChartPoint { sec: number; ratio: number; }
-const nf = new Intl.NumberFormat('ru-RU');
 
 export function drawGauge(ctx: CanvasRenderingContext2D, w: number, h: number,
                           ratio: number, hasData: boolean, emptyBook: boolean, p: Palette): void {
