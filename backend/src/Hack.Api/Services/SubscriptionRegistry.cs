@@ -7,25 +7,62 @@ namespace Hack.Api.Services
     /// </summary>
     public sealed class SubscriptionRegistry
     {
-        private readonly ConcurrentDictionary<string, string> _connectionToSecurity = new(StringComparer.Ordinal);
-        private readonly ConcurrentDictionary<string, int> _counts = new(StringComparer.OrdinalIgnoreCase);
+        private readonly object _gate = new();
+        private readonly Dictionary<string, HashSet<string>> _byConnection = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _counts = new(StringComparer.OrdinalIgnoreCase);
 
-        public void Add(string connectionId, string securityId)
+        public bool Add(string connectionId, string securityId)
         {
-            _connectionToSecurity[connectionId] = securityId;
-            _counts.AddOrUpdate(securityId, 1, (_, n) => n + 1);
+            lock (_gate)
+            {
+                if (!_byConnection.TryGetValue(connectionId, out var set))
+                    _byConnection[connectionId] = set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (!set.Add(securityId)) return false;
+                _counts[securityId] = _counts.GetValueOrDefault(securityId) + 1;
+                return true;
+            }
         }
 
-        public string? Remove(string connectionId)
+        public bool Remove(string connectionId, string securityId)
         {
-            if (!_connectionToSecurity.TryRemove(connectionId, out var key))
-                return null;
-            _counts.AddOrUpdate(key, 0, (_, n) => Math.Max(0, n - 1));
-            return key;
+            lock (_gate)
+            {
+                if (!_byConnection.TryGetValue(connectionId, out var set) || !set.Remove(securityId)) return false;
+                if (set.Count == 0) _byConnection.Remove(connectionId);
+                Dec(securityId);
+                return true;
+            }
         }
 
-        public string? Get(string connectionId) => _connectionToSecurity.GetValueOrDefault(connectionId);
+        public IReadOnlyList<string> RemoveConnection(string connectionId)
+        {
+            lock (_gate)
+            {
+                if (!_byConnection.TryGetValue(connectionId, out var set)) return [];
+                _byConnection.Remove(connectionId);
+                var keys = set.ToList();
+                foreach (var key in keys) Dec(key);
+                return keys;
+            }
+        }
 
-        public bool HasSubscribers(string securityId) => _counts.TryGetValue(securityId, out var n) && n > 0;
+        public bool Contains(string connectionId, string securityId)
+        {
+            lock (_gate) return _byConnection.TryGetValue(connectionId, out var set) && set.Contains(securityId);
+        }
+
+        public bool HasSubscribers(string securityId)
+        {
+            lock (_gate) return _counts.GetValueOrDefault(securityId) > 0;
+        }
+
+        private void Dec(string securityId)
+        {
+            if (_counts.TryGetValue(securityId, out var n))
+            {
+                if (n <= 1) _counts.Remove(securityId);
+                else _counts[securityId] = n - 1;
+            }
+        }
     }
 }
