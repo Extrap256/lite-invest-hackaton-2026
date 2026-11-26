@@ -19,7 +19,7 @@ namespace Hack.Api.Services
     IHubContext<MarketHub> hub,
     ILogger<SubscriptionService> logger)
     {
-        private readonly ConcurrentDictionary<string, (IAsyncDisposable Book, IAsyncDisposable Tick)> _leases = new(StringComparer.Ordinal);
+        private readonly ConcurrentDictionary<(string ConnectionId, string SecurityId), (IAsyncDisposable Book, IAsyncDisposable Tick)> _leases = new();
 
         public async Task SubscribeAsync(string connectionId, string securityId)
         {
@@ -43,13 +43,11 @@ namespace Hack.Api.Services
                 return;
             }
 
-            if (registry.Get(connectionId) == key)
+            if (registry.Contains(connectionId, key))
             {
                 await SendStatusAsync(connectionId, key, pipeline.AggregateState(key), null);
                 return;
             }
-
-            await RemoveAsync(connectionId); // смена бумаги или перезаявка
 
             var bookLease = upstream.Acquire(HubKind.OrderBook, key);
             IAsyncDisposable tickLease;
@@ -64,34 +62,35 @@ namespace Hack.Api.Services
                 return;
             }
 
-            _leases[connectionId] = (bookLease, tickLease);
+            _leases[(connectionId, key)] = (bookLease, tickLease);
             registry.Add(connectionId, key);
             await hub.Groups.AddToGroupAsync(connectionId, key);
-            logger.LogInformation("Подписка → {Security}", key);
+            logger.LogInformation("Подписка {Connection} → {Security}", connectionId, key);
             await SendStatusAsync(connectionId, key, pipeline.AggregateState(key), null);
         }
 
         public async Task UnsubscribeAsync(string connectionId, string securityId)
         {
             var key = securityId?.Trim().ToUpperInvariant() ?? "";
-            if (registry.Get(connectionId) == key)
-                await RemoveAsync(connectionId);
+            if (registry.Remove(connectionId, key))
+                await ReleaseAsync(connectionId, key);
         }
 
-        public Task DisconnectAsync(string connectionId) => RemoveAsync(connectionId);
-
-        private async Task RemoveAsync(string connectionId)
+        public async Task DisconnectAsync(string connectionId)
         {
-            var key = registry.Remove(connectionId);
-            if (key is null)
-                return;
+            foreach (var key in registry.RemoveConnection(connectionId))
+                await ReleaseAsync(connectionId, key);
+        }
+
+        private async Task ReleaseAsync(string connectionId, string key)
+        {
             await hub.Groups.RemoveFromGroupAsync(connectionId, key);
-            if (_leases.TryRemove(connectionId, out var leases))
+            if (_leases.TryRemove((connectionId, key), out var leases))
             {
                 await leases.Book.DisposeAsync();
                 await leases.Tick.DisposeAsync();
             }
-            logger.LogInformation("Отписка → {Security}", key);
+            logger.LogInformation("Отписка {Connection} → {Security}", connectionId, key);
         }
 
         private Task SendStatusAsync(string connectionId, string securityId, UpstreamState state, string? message) =>
