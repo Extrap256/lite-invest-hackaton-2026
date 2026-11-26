@@ -1,6 +1,4 @@
 # Hack — дополнения для Cassandra: OFI + Pressure Gauge
-![CI](https://github.com/<OWNER>/<REPO>/actions/workflows/ci.yml/badge.svg)
-
 Хакатон Lite-Invest × СБЕР 21, номинация 2. Бек на ASP.NET Core читает хабы Cassandra, нормализует цены и время, расчитывает метрики и отдаёт фронту готовые данные через SignalR. Фронт — TypeScript, Canvas + requestAnimationFrame.
 
 - **OFI** (Cont–Kukanov–Stoikov) — дисбаланс потока заявок: вклады изменений лучших bid/ask за скользящее окно 60 с и агрессивные объёмы покупок/продаж из ленты сделок.
