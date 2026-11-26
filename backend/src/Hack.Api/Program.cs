@@ -110,33 +110,5 @@ app.MapGet("/api/history/pressure", async (string securityId, int? minutes, Indi
     .Produces<ApiErrorDto>(StatusCodes.Status400BadRequest)
     .Produces<ApiErrorDto>(StatusCodes.Status503ServiceUnavailable);
 
-// ВРЕМЕННО до подключения фронта: бек сам подключается к своему /hubs/market как клиент
-// и показывает всё, что приходит по контракту. Удалить перед сдачей.
-app.MapGet("/api/debug/session", async (string securityId, int? seconds, CancellationToken ct) =>
-{
-    var conn = new HubConnectionBuilder()
-        .WithUrl("http://localhost:5000/hubs/market") // порт из команды запуска
-        .Build();
-
-    var orderBook = 0; var ofi = 0; var pressure = 0;
-    var statuses = new List<StatusDto>();
-    OrderBookView? lastBook = null; OfiSnapshot? lastOfi = null; PressureSnapshot? lastPressure = null;
-
-    conn.On<OrderBookView>(MarketEvents.OrderBook, v => { Interlocked.Increment(ref orderBook); lastBook = v; });
-    conn.On<OfiSnapshot>(MarketEvents.Ofi, v => { Interlocked.Increment(ref ofi); lastOfi = v; });
-    conn.On<PressureSnapshot>(MarketEvents.Pressure, v => { Interlocked.Increment(ref pressure); lastPressure = v; });
-    conn.On<StatusDto>(MarketEvents.Status, s => { lock (statuses) statuses.Add(s); });
-
-    await conn.StartAsync(ct);
-    await conn.InvokeAsync("Subscribe", securityId, ct);
-    await Task.Delay(TimeSpan.FromSeconds(Math.Clamp(seconds ?? 15, 1, 60)), ct);
-    await conn.InvokeAsync("Unsubscribe", securityId, ct);
-    await conn.DisposeAsync();
-
-    List<StatusDto> statusesCopy;
-    lock (statuses) statusesCopy = [.. statuses];
-    return Results.Ok(new { securityId, orderBook, ofi, pressure, statuses = statusesCopy, lastBook, lastOfi, lastPressure });
-});
-
 app.MapHub<MarketHub>("/hubs/market");
 app.Run();
